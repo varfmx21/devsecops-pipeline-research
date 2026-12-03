@@ -1,0 +1,524 @@
+{
+  "scanner_type": "SAST",
+  "tool": "semgrep",
+  "target_repo": "mi-app",
+  "total_raw_results": 11,
+  "total_location_detections": 11,
+  "total_clustered_findings": 9,
+  "findings": [
+    {
+      "finding_id": "sast-6fa030a1cf70aac68fc064a565a071a64c5ad6f2c68d94d906aa4403aeeb3379",
+      "file_path": "target-app/Dockerfile",
+      "start_line": 5,
+      "end_line": 5,
+      "severity": "error",
+      "confidence": "MEDIUM",
+      "cwe": [
+        "CWE-269"
+      ],
+      "owasp": [
+        "A04:2021 - Insecure Design",
+        "A06:2025 - Insecure Design"
+      ],
+      "matched_rules": [
+        "dockerfile.security.last-user-is-root.last-user-is-root"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 5,
+          "end_line": 5,
+          "code": "USER root"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 5,
+          "end_line": 5,
+          "start_column": 1,
+          "end_column": 10,
+          "rule_id": "dockerfile.security.last-user-is-root.last-user-is-root",
+          "message": "The last user in the container is 'root'. This is a security hazard because if an attacker gains control of the container they will have root access. Switch back to another user after running commands as 'root'.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-269"
+          ],
+          "owasp": [
+            "A04:2021 - Insecure Design",
+            "A06:2025 - Insecure Design"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "3a7b7556a72d0be268324235f00a5d896e48d50040081b95145746588a989bce",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-0e26e21558f3e34d843fc37364176936e45fe45f79ba679c163b36be9fdd7218",
+      "file_path": "target-app/app.py",
+      "start_line": 17,
+      "end_line": 17,
+      "severity": "error",
+      "confidence": "LOW",
+      "cwe": [
+        "CWE-489"
+      ],
+      "owasp": [
+        "A02:2025 - Security Misconfiguration",
+        "A05:2021 - Security Misconfiguration"
+      ],
+      "matched_rules": [
+        "python.flask.security.audit.hardcoded-config.avoid_hardcoded_config_SECRET_KEY"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 17,
+          "end_line": 17,
+          "code": "app.config['SECRET_KEY'] = 'super-secret-key-12345'"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 17,
+          "end_line": 17,
+          "start_column": 1,
+          "end_column": 52,
+          "rule_id": "python.flask.security.audit.hardcoded-config.avoid_hardcoded_config_SECRET_KEY",
+          "message": "Hardcoded variable `SECRET_KEY` detected. Use environment variables or config files instead",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-489"
+          ],
+          "owasp": [
+            "A02:2025 - Security Misconfiguration",
+            "A05:2021 - Security Misconfiguration"
+          ],
+          "confidence": "LOW",
+          "fingerprint": "2e27de1d2fbcc63d820743618a1a93578d0d90648524421f144104a456e075c6",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-3daac97aa29f838ed0c5afede1ccb17707c1bf3cf845a0e040642d4b063d1ecf",
+      "file_path": "target-app/app.py",
+      "start_line": 51,
+      "end_line": 52,
+      "severity": "error",
+      "confidence": "LOW",
+      "cwe": [
+        "CWE-89",
+        "CWE-704",
+        "CWE-915"
+      ],
+      "owasp": [
+        "A01:2017 - Injection",
+        "A03:2021 - Injection",
+        "A05:2025 - Injection",
+        "A08:2021 - Software and Data Integrity Failures",
+        "A08:2025 - Software or Data Integrity Failures"
+      ],
+      "matched_rules": [
+        "python.django.security.injection.tainted-sql-string.tainted-sql-string",
+        "python.flask.security.injection.tainted-sql-string.tainted-sql-string",
+        "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query"
+      ],
+      "detection_count": 3,
+      "snippets": [
+        {
+          "start_line": 51,
+          "end_line": 51,
+          "code": "    query = f\"SELECT * FROM users WHERE username = '{username}'\""
+        },
+        {
+          "start_line": 52,
+          "end_line": 52,
+          "code": "    cursor.execute(query)"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 51,
+          "end_line": 51,
+          "start_column": 13,
+          "end_column": 65,
+          "rule_id": "python.django.security.injection.tainted-sql-string.tainted-sql-string",
+          "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-915"
+          ],
+          "owasp": [
+            "A08:2021 - Software and Data Integrity Failures",
+            "A08:2025 - Software or Data Integrity Failures"
+          ],
+          "confidence": "LOW",
+          "fingerprint": "b13d62d9faad0c5656cc93f9bcc73ce6da0c80a567c4cc63768664c91627689c",
+          "snippet_index": 0,
+          "occurrences": 1
+        },
+        {
+          "start_line": 51,
+          "end_line": 51,
+          "start_column": 13,
+          "end_column": 65,
+          "rule_id": "python.flask.security.injection.tainted-sql-string.tainted-sql-string",
+          "message": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-704"
+          ],
+          "owasp": [
+            "A01:2017 - Injection",
+            "A03:2021 - Injection",
+            "A05:2025 - Injection"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "490b8d7e7f33f83b996ec7bbc1f17f013f4ff6b8b0aeac0f67f2dd627eea807f",
+          "snippet_index": 0,
+          "occurrences": 1
+        },
+        {
+          "start_line": 52,
+          "end_line": 52,
+          "start_column": 5,
+          "end_column": 26,
+          "rule_id": "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query",
+          "message": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-89"
+          ],
+          "owasp": [
+            "A01:2017 - Injection",
+            "A03:2021 - Injection",
+            "A05:2025 - Injection"
+          ],
+          "confidence": "LOW",
+          "fingerprint": "5035ac02f38104001b85fdc3d49768496d02d5cf6eda1b8afc18d10a3a73410d",
+          "snippet_index": 1,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-90b10ff65150aadc99986ee84153f9c67664287f2b2771e3de14f11eb2e1457f",
+      "file_path": "target-app/app.py",
+      "start_line": 60,
+      "end_line": 60,
+      "severity": "error",
+      "confidence": "MEDIUM",
+      "cwe": [
+        "CWE-78"
+      ],
+      "owasp": [
+        "A01:2017 - Injection",
+        "A03:2021 - Injection",
+        "A05:2025 - Injection"
+      ],
+      "matched_rules": [
+        "python.lang.security.dangerous-system-call.dangerous-system-call"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 60,
+          "end_line": 60,
+          "code": "    output = os.popen(f'ls -la {filename}').read()"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 60,
+          "end_line": 60,
+          "start_column": 14,
+          "end_column": 44,
+          "rule_id": "python.lang.security.dangerous-system-call.dangerous-system-call",
+          "message": "Found user-controlled data used in a system call. This could allow a malicious actor to execute commands. Use the 'subprocess' module instead, which is easier to use without accidentally exposing a command injection vulnerability.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-78"
+          ],
+          "owasp": [
+            "A01:2017 - Injection",
+            "A03:2021 - Injection",
+            "A05:2025 - Injection"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "6d3b6491ab8abb000d074cf84f9bd58e6656639758d0923c61e29f7003f973e9",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-70c97da292d0e1fced8abb82f4c196fa49655c4c037b1d097fa7f61f23862fa7",
+      "file_path": "target-app/app.py",
+      "start_line": 67,
+      "end_line": 68,
+      "severity": "error",
+      "confidence": "LOW",
+      "cwe": [
+        "CWE-96"
+      ],
+      "owasp": [
+        "A03:2021 - Injection",
+        "A05:2025 - Injection"
+      ],
+      "matched_rules": [
+        "python.flask.security.dangerous-template-string.dangerous-template-string"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 67,
+          "end_line": 68,
+          "code": "    template = f'<h1>Hello, {name}!</h1><p>Welcome to our site.</p>'\n    return render_template_string(template)"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 67,
+          "end_line": 68,
+          "start_column": 5,
+          "end_column": 44,
+          "rule_id": "python.flask.security.dangerous-template-string.dangerous-template-string",
+          "message": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-96"
+          ],
+          "owasp": [
+            "A03:2021 - Injection",
+            "A05:2025 - Injection"
+          ],
+          "confidence": "LOW",
+          "fingerprint": "df4d1dc9b67097a629bf66ba4b6d378150d0161047904d15493d4635e40f0bfe",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-698c405dabf488a2f344fdf2542cffe3d800211a1c2a9559281f21d4f0be99fd",
+      "file_path": "target-app/app.py",
+      "start_line": 89,
+      "end_line": 89,
+      "severity": "error",
+      "confidence": "LOW",
+      "cwe": [
+        "CWE-502"
+      ],
+      "owasp": [
+        "A08:2017 - Insecure Deserialization",
+        "A08:2021 - Software and Data Integrity Failures",
+        "A08:2025 - Software or Data Integrity Failures"
+      ],
+      "matched_rules": [
+        "python.flask.security.insecure-deserialization.insecure-deserialization"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 89,
+          "end_line": 89,
+          "code": "            obj = pickle.loads(bytes.fromhex(data))"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 89,
+          "end_line": 89,
+          "start_column": 19,
+          "end_column": 52,
+          "rule_id": "python.flask.security.insecure-deserialization.insecure-deserialization",
+          "message": "Detected the use of an insecure deserialization library in a Flask route. These libraries are prone to code execution vulnerabilities. Ensure user data does not enter this function. To fix this, try to avoid serializing whole objects. Consider instead using a serializer such as JSON.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-502"
+          ],
+          "owasp": [
+            "A08:2017 - Insecure Deserialization",
+            "A08:2021 - Software and Data Integrity Failures",
+            "A08:2025 - Software or Data Integrity Failures"
+          ],
+          "confidence": "LOW",
+          "fingerprint": "5fc60d8b57aed36cee599cda2c97a4913b211e983f04aa05e29ff29c5af8cce3",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-469d4c28346012f660834ea1bf96c7f6176f1fe2f42d2720b150e9d8a2dd7f3a",
+      "file_path": "target-app/terraform/main.tf",
+      "start_line": 58,
+      "end_line": 77,
+      "severity": "error",
+      "confidence": "MEDIUM",
+      "cwe": [
+        "CWE-918"
+      ],
+      "owasp": [
+        "A01:2025 - Broken Access Control",
+        "A10:2021 - Server-Side Request Forgery (SSRF)"
+      ],
+      "matched_rules": [
+        "terraform.lang.security.ec2-imdsv1-optional.ec2-imdsv1-optional"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 58,
+          "end_line": 77,
+          "code": "resource \"aws_instance\" \"web\" {\n  ami           = \"ami-0c55b159cbfafe1f0\"\n  instance_type = \"t2.micro\"\n\n  # SSH open to world\n  vpc_security_group_ids = [aws_security_group.allow_all.id]\n\n  # VULNERABILITY: Root volume not encrypted\n  root_block_device {\n    volume_size = 8\n    encrypted   = false\n  }\n\n  # VULNERABILITY: User data with secrets\n  user_data = <<-EOF\n              #!/bin/bash\n              DB_PASSWORD=\"SuperSecretDBPassword123!\"\n              echo \"Starting application...\"\n              EOF\n}"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 58,
+          "end_line": 77,
+          "start_column": 1,
+          "end_column": 2,
+          "rule_id": "terraform.lang.security.ec2-imdsv1-optional.ec2-imdsv1-optional",
+          "message": "AWS EC2 Instance allowing use of the IMDSv1",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-918"
+          ],
+          "owasp": [
+            "A01:2025 - Broken Access Control",
+            "A10:2021 - Server-Side Request Forgery (SSRF)"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "102a68869f824a5a713468dfd3f1e7f8cc06eb722925b7abcddb521f1db8a088",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-a2e2c92024ec3ac783d57daaf52104a7d6729ae8bd42339101303cd58044f9ed",
+      "file_path": "target-app/utils.py",
+      "start_line": 24,
+      "end_line": 24,
+      "severity": "error",
+      "confidence": "MEDIUM",
+      "cwe": [
+        "CWE-502"
+      ],
+      "owasp": [
+        "A08:2017 - Insecure Deserialization",
+        "A08:2021 - Software and Data Integrity Failures",
+        "A08:2025 - Software or Data Integrity Failures"
+      ],
+      "matched_rules": [
+        "python.lang.security.deserialization.avoid-pyyaml-load.avoid-pyyaml-load"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 24,
+          "end_line": 24,
+          "code": "        parsed = yaml.load(data['yaml_data'], Loader=yaml.Loader)"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 24,
+          "end_line": 24,
+          "start_column": 18,
+          "end_column": 66,
+          "rule_id": "python.lang.security.deserialization.avoid-pyyaml-load.avoid-pyyaml-load",
+          "message": "Detected a possible YAML deserialization vulnerability. `yaml.unsafe_load`, `yaml.Loader`, `yaml.CLoader`, and `yaml.UnsafeLoader` are all known to be unsafe methods of deserializing YAML. An attacker with control over the YAML input could create special YAML input that allows the attacker to run arbitrary Python code. This would allow the attacker to steal files, download and install malware, or otherwise take over the machine. Use `yaml.safe_load` or `yaml.SafeLoader` instead.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-502"
+          ],
+          "owasp": [
+            "A08:2017 - Insecure Deserialization",
+            "A08:2021 - Software and Data Integrity Failures",
+            "A08:2025 - Software or Data Integrity Failures"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "6ed83eca308b127e8f0a0ff5206f0ee27c4a32a8239a41d9b4eeed1e4faf4975",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    },
+    {
+      "finding_id": "sast-7b5b00c15bb2116e81e3665921a9b23c9a37e4eee702b28af02d572591c0e7a3",
+      "file_path": "target-app/utils.py",
+      "start_line": 39,
+      "end_line": 39,
+      "severity": "error",
+      "confidence": "MEDIUM",
+      "cwe": [
+        "CWE-78"
+      ],
+      "owasp": [
+        "A01:2017 - Injection",
+        "A03:2021 - Injection",
+        "A05:2025 - Injection"
+      ],
+      "matched_rules": [
+        "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true"
+      ],
+      "detection_count": 1,
+      "snippets": [
+        {
+          "start_line": 39,
+          "end_line": 39,
+          "code": "        subprocess.run(cmd, shell=True)"
+        }
+      ],
+      "evidence": [
+        {
+          "start_line": 39,
+          "end_line": 39,
+          "start_column": 35,
+          "end_column": 39,
+          "rule_id": "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true",
+          "message": "Found 'subprocess' function 'run' with 'shell=True'. This is dangerous because this call will spawn the command using a shell process. Doing so propagates current shell settings and variables, which makes it much easier for a malicious actor to execute commands. Use 'shell=False' instead.",
+          "severity": "error",
+          "severity_source": "rule_default",
+          "cwe": [
+            "CWE-78"
+          ],
+          "owasp": [
+            "A01:2017 - Injection",
+            "A03:2021 - Injection",
+            "A05:2025 - Injection"
+          ],
+          "confidence": "MEDIUM",
+          "fingerprint": "85af2783a65565e159f5a32c7136d7888f659a239ba1b5f2510c8a13da9c7f7f",
+          "snippet_index": 0,
+          "occurrences": 1
+        }
+      ],
+      "uri_base_id": "%SRCROOT%"
+    }
+  ]
+}
