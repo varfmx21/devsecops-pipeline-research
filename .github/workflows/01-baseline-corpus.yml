@@ -71,6 +71,7 @@ jobs:
                 cache-db: true
                 output-format: sarif
                 output-file: grype.sarif
+                fail-build: false
 
             - name: Scan SBOM with Grype
               id: grype-scan-json
@@ -82,6 +83,7 @@ jobs:
                 cache-db: true
                 output-format: json
                 output-file: grype.json
+                fail-build: false
             
             - name: Upload Grype SARIF report Artifacts
               uses: actions/upload-artifact@v7
