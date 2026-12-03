@@ -62,7 +62,7 @@ jobs:
                 upload-artifact-retention: 90 
             
             - name: Scan SBOM with Grype
-              id: grype-scan
+              id: grype-scan-sarif
               uses: anchore/scan-action@v7
               with:
                 sbom: sbom-syft.cdx.json
@@ -71,13 +71,26 @@ jobs:
                 cache-db: true
                 output-format: sarif
                 output-file: grype.sarif
+
+            - name: Scan SBOM with Grype
+              id: grype-scan-json
+              uses: anchore/scan-action@v7
+              with:
+                sbom: sbom-syft.cdx.json
+                severity-cutoff: high
+                only-fixed: true
+                cache-db: true
+                output-format: json
+                output-file: grype.json
             
             - name: Upload Grype SARIF report Artifacts
               uses: actions/upload-artifact@v7
               if: always()
               with:
                 name: grype-sca-report
-                path: grype.sarif
+                path: |
+                  grype.sarif
+                  grype.json
                 retention-days: 90
     
     dynamic-scan:

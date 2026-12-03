@@ -21,4 +21,4 @@ zaproxy/action-api-scan
 zaproxy/action-af
 	Ejecuta un plan YAML personalizado del ZAP Automation Framework (plan:), permitiendo controlar autenticación compleja, contextos, scripts y reportes múltiples (incluyendo SARIF, JSON, HTML).	Configurable según el plan YAML.	Flujos avanzados que requieren login/autenticación o exportar SARIF nativo.
 
-https://github.com/zaproxy/action-full-scan
+full scan: https://github.com/zaproxy/action-full-scan
