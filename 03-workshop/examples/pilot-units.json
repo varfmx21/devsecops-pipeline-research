@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0.0",
+  "inventory_sha256": "d8f4beda3554c27441a70ec2e267cc46dd9859a3bf06f88f46a5fbbe19c073db",
+  "context_snapshot_commit": "880addb6d23c8b6e889e7d4ab4cd9fa3986a97c0",
+  "selection_method": "Purposive pilot sample, one unit per scanner; not representative, no cross-scanner ranking.",
+  "cases": [
+    {
+      "case_id": "sast-sqli",
+      "scanner_type": "SAST",
+      "unit_id": "sast-unit-d38aab1a3b61ef3b763b6646d2cd9fb41a49a0c7494f22094bb09ffeb30860be",
+      "rationale": "Three overlapping SQL-related detections on lines 51–52; tests complete group selection and source-function enrichment without treating three rules as three independent bugs.",
+      "files": [
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 7,
+          "end_line": 14
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 19,
+          "end_line": 28
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 46,
+          "end_line": 54
+        }
+      ],
+      "allowed_paths": [
+        "target-app/app.py"
+      ],
+      "functional_expectations": [
+        "A normal existing username can be looked up; a missing username returns no matching records.",
+        "The endpoint continues accepting the user query parameter and does not execute user-controlled SQL.",
+        "Do not expose database credentials or debug data."
+      ],
+      "context_limitations": [
+        "The database initialization includes synthetic credentials; redact before transmission.",
+        "Functional expectations are proposed, not executed tests."
+      ]
+    },
+    {
+      "case_id": "sca-flask",
+      "scanner_type": "SCA",
+      "unit_id": "sca-unit-397eea709ffc55ad857fa67520ac8300ee57685a26366249d05767725a843167",
+      "rationale": "One direct Python dependency declared in requirements.txt; contrasts with OS/base-image packages. Low native severity is intentional for a tractable initial dependency case, not priority ranking.",
+      "files": [
+        {
+          "path": "target-app/requirements.txt",
+          "git_blob_sha": "4960f068f978aa4845c06ebbe95f88349e6d3aed",
+          "start_line": null,
+          "end_line": null
+        },
+        {
+          "path": "target-app/Dockerfile",
+          "git_blob_sha": "e587d8b54b5418389481ef3e4a4722bf173cd16c",
+          "start_line": null,
+          "end_line": null
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 12,
+          "end_line": 14
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 131,
+          "end_line": 133
+        }
+      ],
+      "allowed_paths": [
+        "target-app/requirements.txt"
+      ],
+      "functional_expectations": [
+        "Rebuild the image with the updated dependency and start the application.",
+        "Existing benign Flask routes remain reachable.",
+        "Re-scan the rebuilt image and compare the selected advisory and new findings."
+      ],
+      "context_limitations": [
+        "No lockfile or resolved dependency graph has been established; candidate fixed versions are not compatibility guarantees."
+      ]
+    },
+    {
+      "case_id": "dast-csp",
+      "scanner_type": "DAST",
+      "unit_id": "dast-unit-50666f006ed24e4d9e14ba2ce2800f16847fcf90ed0d9b9964b540ba286dfd26",
+      "rationale": "Five instances of systemic alert 10038-1; tests shared configuration context and multiple HTTP locations.",
+      "files": [
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 7,
+          "end_line": 14
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 30,
+          "end_line": 44
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 63,
+          "end_line": 68
+        },
+        {
+          "path": "target-app/app.py",
+          "git_blob_sha": "0494220cab867240b2cd0fb567af82418bb509f5",
+          "start_line": 131,
+          "end_line": 133
+        }
+      ],
+      "allowed_paths": [
+        "target-app/app.py"
+      ],
+      "functional_expectations": [
+        "Preserve normal HTML rendering and navigation on existing routes.",
+        "Check response security headers on the original endpoints, including error responses, without changing unrelated functionality."
+      ],
+      "context_limitations": [
+        "The reviewed Flask app has no explicit robots.txt or sitemap.xml handlers; verify status codes and deployment mapping before claiming root cause.",
+        "Traditional JSON lacks full HTTP messages; obtain additional sanitized evidence if needed."
+      ]
+    }
+  ]
+}
