@@ -1,0 +1,158 @@
+name: 03 - V1 Historical Draft PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: Reviewed pilot unit
+        type: choice
+        options: [sast-sqli, sca-flask, dast-csp]
+        default: sast-sqli
+        required: true
+      reviewed_sha:
+        description: SHA-256 from the locally reviewed V1 payload
+        type: string
+        required: true
+      publish_draft:
+        description: Permit publication of an unverified candidate in this public lab repository
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  generate:
+    if: github.ref == 'refs/heads/main' && inputs.publish_draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      status: ${{ steps.pilot.outputs.status }}
+    env:
+      CASE: ${{ inputs.case }}
+      REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install schema dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pilot-venv"
+          "$RUNNER_TEMP/pilot-venv/bin/python" -m pip install jsonschema==4.26.0
+      - name: Generate and verify candidate (one API attempt)
+        id: pilot
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          "$RUNNER_TEMP/pilot-venv/bin/python" 03-workshop/scripts/pilot-v1.py generate \
+            --case "$CASE" --reviewed-sha "$REVIEWED_SHA" -o "$RUNNER_TEMP/v1-pilot"
+          echo "status=$(jq -er .status "$RUNNER_TEMP/v1-pilot/run-metadata.json")" >> "$GITHUB_OUTPUT"
+      - name: Upload run metadata (no prompt or raw reports)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: v1-run-metadata-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/v1-pilot/run-metadata.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Upload candidate bundle for publication
+        if: steps.pilot.outputs.status == 'patch_prepared'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: v1-candidate-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/v1-pilot/candidate.json
+            ${{ runner.temp }}/v1-pilot/candidate.patch
+            ${{ runner.temp }}/v1-pilot/run-metadata.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: generate
+    if: github.ref == 'refs/heads/main' && needs.generate.outputs.status == 'patch_prepared'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      CASE: ${{ inputs.case }}
+      REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install schema dependency
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pilot-venv"
+          "$RUNNER_TEMP/pilot-venv/bin/python" -m pip install jsonschema==4.26.0
+      - name: Download candidate from this run only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "v1-candidate-$GITHUB_RUN_ATTEMPT" --dir "$RUNNER_TEMP/v1-candidate"
+      - name: Independently regenerate and check patch, without executing candidate code
+        run: |
+          "$RUNNER_TEMP/pilot-venv/bin/python" 03-workshop/scripts/pilot-v1.py verify-bundle \
+            --case "$CASE" --reviewed-sha "$REVIEWED_SHA" --bundle "$RUNNER_TEMP/v1-candidate"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          git apply --index --check "$RUNNER_TEMP/v1-candidate/candidate.patch"
+          git apply --index "$RUNNER_TEMP/v1-candidate/candidate.patch"
+          case "$CASE" in
+            sast-sqli|dast-csp) expected=target-app/app.py ;;
+            sca-flask) expected=target-app/requirements.txt ;;
+            *) exit 1 ;;
+          esac
+          test "$(git diff --cached --name-only)" = "$expected"
+          test "$(git diff --cached --name-status)" = "$(printf 'M\t%s' "$expected")"
+          test -z "$(git diff --cached --summary)"
+      - name: Publish new branch and draft PR (never merge)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          branch="research/v1-$CASE-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git commit -m "V1 historical pilot: $CASE candidate"
+          git push origin "HEAD:refs/heads/$branch"
+          cat > "$RUNNER_TEMP/pr-body.md" <<EOF
+          Experimental L1 candidate based on historical scanner evidence. Human review required.
+
+          - Case: $CASE
+          - Patch base commit: $GITHUB_SHA
+          - Exact scanned revision: unverified
+          - Git apply and disposable replay: passed
+          - Functional tests: not run
+          - Security re-scan: not run
+          - No claim of verified remediation or safe merge.
+          - Workflow: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          Do not merge until independently reviewed and validated.
+          EOF
+          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" --draft \
+            --title "[V1 pilot] $CASE candidate (unverified)" --body-file "$RUNNER_TEMP/pr-body.md")
+          gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json url,isDraft,state,headRefOid,baseRefName > "$RUNNER_TEMP/pr-view.json"
+          jq -e --arg head "$(git rev-parse HEAD)" '.isDraft and .state == "OPEN" and .headRefOid == $head and .baseRefName == "main"' "$RUNNER_TEMP/pr-view.json" >/dev/null
+          jq '. + {pr_created:true, merged:false, functional_tests:"not_run", security_rescan:"not_run"}' "$RUNNER_TEMP/pr-view.json" > "$RUNNER_TEMP/pr-publication.json"
+          printf 'Draft PR: %s\n' "$url" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$url"
+      - name: Upload PR publication evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: v1-pr-publication-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pr-publication.json
+          if-no-files-found: error
+          retention-days: 7
