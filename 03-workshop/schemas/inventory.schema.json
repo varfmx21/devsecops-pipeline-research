@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devsecops-research.example/schemas/inventory.schema.json",
+  "title": "inventory",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "inventory_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repository": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseline_commit": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scanner_type": {
+            "enum": [
+              "SAST",
+              "SCA",
+              "DAST"
+            ]
+          },
+          "tool": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tool_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "SARIF 2.1.0",
+              "Grype JSON",
+              "ZAP Traditional JSON"
+            ]
+          },
+          "artifact_path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "scan_commit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{40}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workflow_run_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "completion": {
+            "enum": [
+              "completed",
+              "failed",
+              "unknown"
+            ]
+          },
+          "coverage_notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "target_identity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "config_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "diagnostics_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "database_ref": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "raw_result_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active_detection_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ignored_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ignored_pointer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          }
+        },
+        "required": [
+          "report_id",
+          "scanner_type",
+          "tool",
+          "tool_version",
+          "format",
+          "artifact_path",
+          "sha256",
+          "scan_commit",
+          "workflow_run_id",
+          "completion",
+          "coverage_notes",
+          "target_identity",
+          "config_ref",
+          "diagnostics_ref",
+          "database_ref",
+          "raw_result_count",
+          "active_detection_count",
+          "ignored_count",
+          "ignored_pointer"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "finding": {
+            "$ref": "https://devsecops-research.example/schemas/finding.schema.json"
+          },
+          "source_ref": {
+            "type": "object",
+            "properties": {
+              "report_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pointer": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "related_pointers": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^/"
+                },
+                "minItems": 0,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "report_id",
+              "pointer",
+              "related_pointers"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "finding",
+          "source_ref"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "remediation_units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "unit_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scanner_type": {
+            "enum": [
+              "SAST",
+              "SCA",
+              "DAST"
+            ]
+          },
+          "grouping_basis": {
+            "enum": [
+              "code_region",
+              "artifact_identity",
+              "site_alert_ref",
+              "single_detection"
+            ]
+          },
+          "finding_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "unit_id",
+          "scanner_type",
+          "grouping_basis",
+          "finding_ids"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    }
+  },
+  "required": [
+    "schema_version",
+    "inventory_id",
+    "repository",
+    "baseline_commit",
+    "reports",
+    "findings",
+    "remediation_units"
+  ],
+  "additionalProperties": false
+}

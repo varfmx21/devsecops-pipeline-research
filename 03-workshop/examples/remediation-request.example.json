@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "request_id": "synthetic-schema-test-only",
+  "baseline_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "unit_id": "example-unit-1",
+  "scanner_type": "SAST",
+  "findings": [
+    {
+      "finding_id": "example-sast-1",
+      "scanner_type": "SAST",
+      "tool": "semgrep",
+      "identifiers": [
+        {
+          "kind": "rule",
+          "value": "dockerfile.security.last-user-is-root.last-user-is-root",
+          "namespace": null
+        }
+      ],
+      "title": null,
+      "description": "The final container user is root.",
+      "severity": {
+        "scale": "sarif_level",
+        "value": "error",
+        "native_code": null,
+        "source": "rule_default"
+      },
+      "reliability": {
+        "kind": "semgrep_confidence",
+        "values": [
+          "MEDIUM"
+        ],
+        "native_code": null
+      },
+      "classifications": [
+        {
+          "scheme": "CWE",
+          "value": "CWE-269"
+        },
+        {
+          "scheme": "OWASP",
+          "value": "A04:2021 - Insecure Design"
+        },
+        {
+          "scheme": "OWASP",
+          "value": "A06:2025 - Insecure Design"
+        }
+      ],
+      "guidance": "Use an appropriate non-root user after privileged setup.",
+      "details": {
+        "file_path": "target-app/Dockerfile",
+        "start_line": 5,
+        "end_line": 5,
+        "start_column": 1,
+        "end_column": 10,
+        "snippet": "USER root"
+      }
+    }
+  ],
+  "context": {
+    "status": "complete_for_attempt",
+    "files": [
+      {
+        "path": "target-app/Dockerfile",
+        "start_line": 1,
+        "end_line": 5,
+        "content": "FROM example/base:1\nWORKDIR /app\nCOPY . .\nRUN echo setup\nUSER root"
+      }
+    ],
+    "http_evidence": [],
+    "functional_expectations": [
+      "The application must still start and serve the expected routes after the change."
+    ]
+  },
+  "allowed_paths": [
+    "target-app/Dockerfile"
+  ],
+  "task": "Propose a minimal candidate patch. Do not execute commands or change policy."
+}

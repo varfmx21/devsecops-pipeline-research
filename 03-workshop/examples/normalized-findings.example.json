@@ -1,0 +1,322 @@
+{
+  "schema_version": "1.0.0",
+  "inventory_id": "illustrative-partial-example",
+  "repository": "varfmx21/devsecops-pipeline-research",
+  "baseline_commit": null,
+  "reports": [
+    {
+      "report_id": "example-report-1",
+      "scanner_type": "SAST",
+      "tool": "semgrep",
+      "tool_version": "1.186.0",
+      "format": "SARIF 2.1.0",
+      "artifact_path": "03-worshop/artifacts/baseline-corpus/sast/semgrep.sarif",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "scan_commit": null,
+      "workflow_run_id": null,
+      "completion": "unknown",
+      "coverage_notes": [
+        "Illustrative fixture: provenance not established. Only one example finding included."
+      ],
+      "target_identity": null,
+      "config_ref": null,
+      "diagnostics_ref": null,
+      "database_ref": null,
+      "raw_result_count": 11,
+      "active_detection_count": 11,
+      "ignored_count": 0,
+      "ignored_pointer": null
+    },
+    {
+      "report_id": "example-report-2",
+      "scanner_type": "SCA",
+      "tool": "grype",
+      "tool_version": "0.110.0",
+      "format": "Grype JSON",
+      "artifact_path": "03-worshop/artifacts/baseline-corpus/sca/grype.json",
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "scan_commit": null,
+      "workflow_run_id": null,
+      "completion": "unknown",
+      "coverage_notes": [
+        "Illustrative fixture: provenance not established. Only one example finding included."
+      ],
+      "target_identity": null,
+      "config_ref": null,
+      "diagnostics_ref": null,
+      "database_ref": null,
+      "raw_result_count": 392,
+      "active_detection_count": 392,
+      "ignored_count": 218,
+      "ignored_pointer": "/ignoredMatches"
+    },
+    {
+      "report_id": "example-report-3",
+      "scanner_type": "DAST",
+      "tool": "zap",
+      "tool_version": "2.17.0",
+      "format": "ZAP Traditional JSON",
+      "artifact_path": "03-worshop/artifacts/baseline-corpus/dast/report_json.json",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "scan_commit": null,
+      "workflow_run_id": null,
+      "completion": "unknown",
+      "coverage_notes": [
+        "Illustrative fixture: provenance not established. Only one example finding included."
+      ],
+      "target_identity": null,
+      "config_ref": null,
+      "diagnostics_ref": null,
+      "database_ref": null,
+      "raw_result_count": 24,
+      "active_detection_count": 81,
+      "ignored_count": 0,
+      "ignored_pointer": null
+    }
+  ],
+  "findings": [
+    {
+      "finding": {
+        "finding_id": "example-sast-1",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "dockerfile.security.last-user-is-root.last-user-is-root",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "The final container user is root.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-269"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A04:2021 - Insecure Design"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A06:2025 - Insecure Design"
+          }
+        ],
+        "guidance": "Use an appropriate non-root user after privileged setup.",
+        "details": {
+          "file_path": "target-app/Dockerfile",
+          "start_line": 5,
+          "end_line": 5,
+          "start_column": 1,
+          "end_column": 10,
+          "snippet": "USER root"
+        }
+      },
+      "source_ref": {
+        "report_id": "example-report-1",
+        "pointer": "/runs/0/results/0/locations/0",
+        "related_pointers": [
+          "/runs/0/results/0",
+          "/runs/0/tool/driver/rules/15"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "example-sca-1",
+        "scanner_type": "SCA",
+        "tool": "grype",
+        "identifiers": [
+          {
+            "kind": "cve",
+            "value": "CVE-2025-15467",
+            "namespace": "debian:distro:debian:13"
+          }
+        ],
+        "title": null,
+        "description": null,
+        "severity": {
+          "scale": "grype_severity",
+          "value": "Critical",
+          "native_code": null,
+          "source": "vulnerability.severity"
+        },
+        "reliability": {
+          "kind": "grype_match_types",
+          "values": [
+            "exact-indirect-match"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-787"
+          },
+          {
+            "scheme": "CWE",
+            "value": "CWE-120"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "artifact": {
+            "artifact_id": "pkg:deb/debian/libssl3t64@3.5.1-1%2Bdeb13u1?arch=amd64&distro=debian-13&package-id=cf134a9a6df777ae&upstream=openssl",
+            "name": "libssl3t64",
+            "version": "3.5.1-1+deb13u1",
+            "type": "deb",
+            "purl": "pkg:deb/debian/libssl3t64@3.5.1-1%2Bdeb13u1?arch=amd64&distro=debian-13&upstream=openssl",
+            "locations": [
+              {
+                "path": "/var/lib/dpkg/status",
+                "layer_id": "sha256:298992e09a0315a8f26375a553f216f5fad3decf392956fd2de5ef7aa1f8dfea"
+              }
+            ],
+            "upstreams": [
+              {
+                "name": "openssl",
+                "version": null
+              }
+            ]
+          },
+          "distro": {
+            "name": "debian",
+            "version": "13"
+          },
+          "related_identifiers": [],
+          "fix": {
+            "state": "fixed",
+            "versions": [
+              "3.5.4-1~deb13u2"
+            ]
+          },
+          "match_details": [
+            {
+              "type": "exact-indirect-match",
+              "matcher": "dpkg-matcher",
+              "namespace": "debian:distro:debian:13",
+              "searched_package": {
+                "name": "openssl",
+                "version": "3.5.1-1+deb13u1"
+              },
+              "searched_cpes": [],
+              "found_vulnerability_id": "CVE-2025-15467",
+              "version_constraint": "< 3.5.4-1~deb13u2 (deb)",
+              "suggested_version": "3.5.4-1~deb13u2"
+            }
+          ]
+        }
+      },
+      "source_ref": {
+        "report_id": "example-report-2",
+        "pointer": "/matches/0",
+        "related_pointers": []
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "example-dast-1",
+        "scanner_type": "DAST",
+        "tool": "zap",
+        "identifiers": [
+          {
+            "kind": "alert_ref",
+            "value": "10038-1",
+            "namespace": null
+          },
+          {
+            "kind": "plugin",
+            "value": "10038",
+            "namespace": null
+          }
+        ],
+        "title": "Content Security Policy (CSP) Header Not Set",
+        "description": "The response does not set a Content Security Policy header.",
+        "severity": {
+          "scale": "zap_risk",
+          "value": "Medium",
+          "native_code": "2",
+          "source": "riskcode"
+        },
+        "reliability": {
+          "kind": "zap_confidence",
+          "values": [
+            "High"
+          ],
+          "native_code": "3"
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-693"
+          },
+          {
+            "scheme": "WASC",
+            "value": "15"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "site": "http://localhost:5000",
+          "route": "/",
+          "query_parameter_names": [],
+          "method": "GET",
+          "parameter": null,
+          "attack": null,
+          "evidence": null,
+          "other_info": null,
+          "alert_other_info": null,
+          "systemic": true,
+          "alert_instance_count": 5
+        }
+      },
+      "source_ref": {
+        "report_id": "example-report-3",
+        "pointer": "/site/0/alerts/8/instances/0",
+        "related_pointers": [
+          "/site/0/alerts/8"
+        ]
+      }
+    }
+  ],
+  "remediation_units": [
+    {
+      "unit_id": "example-unit-1",
+      "scanner_type": "SAST",
+      "grouping_basis": "code_region",
+      "finding_ids": [
+        "example-sast-1"
+      ]
+    },
+    {
+      "unit_id": "example-unit-2",
+      "scanner_type": "SCA",
+      "grouping_basis": "artifact_identity",
+      "finding_ids": [
+        "example-sca-1"
+      ]
+    },
+    {
+      "unit_id": "example-unit-3",
+      "scanner_type": "DAST",
+      "grouping_basis": "site_alert_ref",
+      "finding_ids": [
+        "example-dast-1"
+      ]
+    }
+  ]
+}
