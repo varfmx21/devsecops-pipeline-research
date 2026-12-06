@@ -67,7 +67,7 @@ The 38 groups are candidate remediation units, not confirmed unique vulnerabilit
 ## Limitations and next iteration
 
 The reducer supports the Grype native JSON profile used in this research; it is not a general validator for every Grype release. Source pointers and IDs are scoped to this original report, not stable across scans or commits The inventory contains untrusted text and package paths and should remain internal until sanitization is implemented. No new scan, LLM request, dependency update, rebuild or patch validation was performed in this iteration.
-
+z1
 ## References
 
 - ICT Research Methods, Prototyping (Workshop): https://www.ictresearchmethods.nl/workshop/prototyping/
