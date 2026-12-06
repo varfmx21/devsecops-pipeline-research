@@ -1,0 +1,794 @@
+{
+  "schema_version": "1.0.0",
+  "inventory_id": "inventory-5e86eef7592ad3ae7cadfe92f992fff6bec7650d4361aeabc73145e11f45462d",
+  "repository": "varfmx21/devsecops-pipeline-research",
+  "baseline_commit": null,
+  "reports": [
+    {
+      "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+      "scanner_type": "SAST",
+      "tool": "semgrep",
+      "tool_version": "1.186.0",
+      "format": "SARIF 2.1.0",
+      "artifact_path": "03-workshop/artifacts/baseline-corpus/sast/semgrep.sarif",
+      "sha256": "e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+      "scan_commit": null,
+      "workflow_run_id": null,
+      "completion": "completed",
+      "coverage_notes": [
+        "Run 0, invocation 0, notification 0: warning; see original report.",
+        "Run 0, invocation 0, notification 1: warning; see original report."
+      ],
+      "target_identity": null,
+      "config_ref": null,
+      "diagnostics_ref": "03-workshop/artifacts/baseline-corpus/sast/semgrep.sarif",
+      "database_ref": null,
+      "raw_result_count": 11,
+      "active_detection_count": 11,
+      "ignored_count": 0,
+      "ignored_pointer": null
+    }
+  ],
+  "findings": [
+    {
+      "finding": {
+        "finding_id": "sast-83f42c69b3c83bc518949d303d0512a19940f57894ca01e68465ac237d789616",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "dockerfile.security.last-user-is-root.last-user-is-root",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "The last user in the container is 'root'. This is a security hazard because if an attacker gains control of the container they will have root access. Switch back to another user after running commands as 'root'.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-269"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A04:2021 - Insecure Design"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A06:2025 - Insecure Design"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/Dockerfile",
+          "start_line": 5,
+          "end_line": 5,
+          "start_column": 1,
+          "end_column": 10,
+          "snippet": "USER root"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/0/locations/0",
+        "related_pointers": [
+          "/runs/0/results/0",
+          "/runs/0/tool/driver/rules/15"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-b514489470e7d2daed8b74ee94e2712ac2bb7e5e179389b436a91e5deb909e86",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.flask.security.audit.hardcoded-config.avoid_hardcoded_config_SECRET_KEY",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Hardcoded variable `SECRET_KEY` detected. Use environment variables or config files instead",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "LOW"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-489"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A02:2025 - Security Misconfiguration"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2021 - Security Misconfiguration"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 17,
+          "end_line": 17,
+          "start_column": 1,
+          "end_column": 52,
+          "snippet": "app.config['SECRET_KEY'] = 'super-secret-key-12345'"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/1/locations/0",
+        "related_pointers": [
+          "/runs/0/results/1",
+          "/runs/0/tool/driver/rules/183"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-7830a039e6e5df98c5b1722c6c9b3860cb216a08fdf92e8d5ff5850a2b251f53",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.django.security.injection.tainted-sql-string.tainted-sql-string",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using the Django object-relational mappers (ORM) instead of raw SQL queries.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "LOW"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-915"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2021 - Software and Data Integrity Failures"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2025 - Software or Data Integrity Failures"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 51,
+          "end_line": 51,
+          "start_column": 13,
+          "end_column": 65,
+          "snippet": "    query = f\"SELECT * FROM users WHERE username = '{username}'\""
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/2/locations/0",
+        "related_pointers": [
+          "/runs/0/results/2",
+          "/runs/0/tool/driver/rules/178"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-42142acbb4cfb2400c1695ee9fdc2e18847016163fb31a367b1d3acadb7a523b",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.flask.security.injection.tainted-sql-string.tainted-sql-string",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Detected user input used to manually construct a SQL string. This is usually bad practice because manual construction could accidentally result in a SQL injection. An attacker could use a SQL injection to steal or modify contents of the database. Instead, use a parameterized query which is available by default in most database engines. Alternatively, consider using an object-relational mapper (ORM) such as SQLAlchemy which will protect your queries.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-704"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A01:2017 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A03:2021 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2025 - Injection"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 51,
+          "end_line": 51,
+          "start_column": 13,
+          "end_column": 65,
+          "snippet": "    query = f\"SELECT * FROM users WHERE username = '{username}'\""
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/3/locations/0",
+        "related_pointers": [
+          "/runs/0/results/3",
+          "/runs/0/tool/driver/rules/193"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-178565bb5a93474c402af316cc03096df898b7a3c943b689e16b1b08854773e9",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.sqlalchemy.security.sqlalchemy-execute-raw-query.sqlalchemy-execute-raw-query",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection. In order to execute raw query safely, prepared statement should be used. SQLAlchemy provides TextualSQL to easily used prepared statement with named parameters. For complex SQL composition, use SQL Expression Language or Schema Definition Language. In most cases, SQLAlchemy ORM will be a better option.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "LOW"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-89"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A01:2017 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A03:2021 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2025 - Injection"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 52,
+          "end_line": 52,
+          "start_column": 5,
+          "end_column": 26,
+          "snippet": "    cursor.execute(query)"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/4/locations/0",
+        "related_pointers": [
+          "/runs/0/results/4",
+          "/runs/0/tool/driver/rules/250"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-7bbbb7ddd05433979cd243760082cd6e8e95cf75d2c3abfa4d65d90d0c60983e",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.lang.security.dangerous-system-call.dangerous-system-call",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Found user-controlled data used in a system call. This could allow a malicious actor to execute commands. Use the 'subprocess' module instead, which is easier to use without accidentally exposing a command injection vulnerability.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-78"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A01:2017 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A03:2021 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2025 - Injection"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 60,
+          "end_line": 60,
+          "start_column": 14,
+          "end_column": 44,
+          "snippet": "    output = os.popen(f'ls -la {filename}').read()"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/5/locations/0",
+        "related_pointers": [
+          "/runs/0/results/5",
+          "/runs/0/tool/driver/rules/235"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-e2e6f4199309898b16896ffffdb25d1b6c7b1356d6a73d69633ea61ae078764d",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.flask.security.dangerous-template-string.dangerous-template-string",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Found a template created with string formatting. This is susceptible to server-side template injection and cross-site scripting attacks.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "LOW"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-96"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A03:2021 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2025 - Injection"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 67,
+          "end_line": 68,
+          "start_column": 5,
+          "end_column": 44,
+          "snippet": "    template = f'<h1>Hello, {name}!</h1><p>Welcome to our site.</p>'\n    return render_template_string(template)"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/6/locations/0",
+        "related_pointers": [
+          "/runs/0/results/6",
+          "/runs/0/tool/driver/rules/184"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-dc81d9e7f303501797c0fa371145c7d67403467f59bbc3bc4fa1f655241e1576",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.flask.security.insecure-deserialization.insecure-deserialization",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Detected the use of an insecure deserialization library in a Flask route. These libraries are prone to code execution vulnerabilities. Ensure user data does not enter this function. To fix this, try to avoid serializing whole objects. Consider instead using a serializer such as JSON.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "LOW"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-502"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2017 - Insecure Deserialization"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2021 - Software and Data Integrity Failures"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2025 - Software or Data Integrity Failures"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/app.py",
+          "start_line": 89,
+          "end_line": 89,
+          "start_column": 19,
+          "end_column": 52,
+          "snippet": "            obj = pickle.loads(bytes.fromhex(data))"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/7/locations/0",
+        "related_pointers": [
+          "/runs/0/results/7",
+          "/runs/0/tool/driver/rules/196"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-9cc8e58b62c787ec5cf95d9e1ca4313997aca2d218be9237161e1b4ad4ff9801",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "terraform.lang.security.ec2-imdsv1-optional.ec2-imdsv1-optional",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "AWS EC2 Instance allowing use of the IMDSv1",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-918"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A01:2025 - Broken Access Control"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A10:2021 - Server-Side Request Forgery (SSRF)"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/terraform/main.tf",
+          "start_line": 58,
+          "end_line": 77,
+          "start_column": 1,
+          "end_column": 2,
+          "snippet": "resource \"aws_instance\" \"web\" {\n  ami           = \"ami-0c55b159cbfafe1f0\"\n  instance_type = \"t2.micro\"\n\n  # SSH open to world\n  vpc_security_group_ids = [aws_security_group.allow_all.id]\n\n  # VULNERABILITY: Root volume not encrypted\n  root_block_device {\n    volume_size = 8\n    encrypted   = false\n  }\n\n  # VULNERABILITY: User data with secrets\n  user_data = <<-EOF\n              #!/bin/bash\n              DB_PASSWORD=\"SuperSecretDBPassword123!\"\n              echo \"Starting application...\"\n              EOF\n}"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/8/locations/0",
+        "related_pointers": [
+          "/runs/0/results/8",
+          "/runs/0/tool/driver/rules/309"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-13bf5e64dec3f629b25bfc519a26884c93c2d93630bf9a5f5be508686733419b",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.lang.security.deserialization.avoid-pyyaml-load.avoid-pyyaml-load",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Detected a possible YAML deserialization vulnerability. `yaml.unsafe_load`, `yaml.Loader`, `yaml.CLoader`, and `yaml.UnsafeLoader` are all known to be unsafe methods of deserializing YAML. An attacker with control over the YAML input could create special YAML input that allows the attacker to run arbitrary Python code. This would allow the attacker to steal files, download and install malware, or otherwise take over the machine. Use `yaml.safe_load` or `yaml.SafeLoader` instead.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-502"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2017 - Insecure Deserialization"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2021 - Software and Data Integrity Failures"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A08:2025 - Software or Data Integrity Failures"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/utils.py",
+          "start_line": 24,
+          "end_line": 24,
+          "start_column": 18,
+          "end_column": 66,
+          "snippet": "        parsed = yaml.load(data['yaml_data'], Loader=yaml.Loader)"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/9/locations/0",
+        "related_pointers": [
+          "/runs/0/results/9",
+          "/runs/0/tool/driver/rules/236"
+        ]
+      }
+    },
+    {
+      "finding": {
+        "finding_id": "sast-1bf9031bcac7e57b8da1a47e46eba39ead7aa7cc5a303f0a70964a2d6d80db01",
+        "scanner_type": "SAST",
+        "tool": "semgrep",
+        "identifiers": [
+          {
+            "kind": "rule",
+            "value": "python.lang.security.audit.subprocess-shell-true.subprocess-shell-true",
+            "namespace": null
+          }
+        ],
+        "title": null,
+        "description": "Found 'subprocess' function 'run' with 'shell=True'. This is dangerous because this call will spawn the command using a shell process. Doing so propagates current shell settings and variables, which makes it much easier for a malicious actor to execute commands. Use 'shell=False' instead.",
+        "severity": {
+          "scale": "sarif_level",
+          "value": "error",
+          "native_code": null,
+          "source": "rule_default"
+        },
+        "reliability": {
+          "kind": "semgrep_confidence",
+          "values": [
+            "MEDIUM"
+          ],
+          "native_code": null
+        },
+        "classifications": [
+          {
+            "scheme": "CWE",
+            "value": "CWE-78"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A01:2017 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A03:2021 - Injection"
+          },
+          {
+            "scheme": "OWASP",
+            "value": "A05:2025 - Injection"
+          }
+        ],
+        "guidance": null,
+        "details": {
+          "file_path": "target-app/utils.py",
+          "start_line": 39,
+          "end_line": 39,
+          "start_column": 35,
+          "end_column": 39,
+          "snippet": "        subprocess.run(cmd, shell=True)"
+        }
+      },
+      "source_ref": {
+        "report_id": "sast-report-e3ae997361fc36d6cd9567f9f7dff3c7ffc09d7f691bdebb46e32382365c7b6a",
+        "pointer": "/runs/0/results/10/locations/0",
+        "related_pointers": [
+          "/runs/0/results/10",
+          "/runs/0/tool/driver/rules/231"
+        ]
+      }
+    }
+  ],
+  "remediation_units": [
+    {
+      "unit_id": "sast-unit-0155040804d9bff3193b9e2f1ed71cc2c72556806c1761bd40709350a6e829ee",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-dc81d9e7f303501797c0fa371145c7d67403467f59bbc3bc4fa1f655241e1576"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-2bfa2488d82ef3a4f02437d81e7033f32352568733edf572bd9e31061a82ea93",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-e2e6f4199309898b16896ffffdb25d1b6c7b1356d6a73d69633ea61ae078764d"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-3bffc9fdf985330e4067809871201d290515c52f98b46f2a5b22602375f5ed89",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-9cc8e58b62c787ec5cf95d9e1ca4313997aca2d218be9237161e1b4ad4ff9801"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-4bebb22a07e1ffb3068e363f592781249a6195ae2a1dcbfc8e25661c23c23924",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-1bf9031bcac7e57b8da1a47e46eba39ead7aa7cc5a303f0a70964a2d6d80db01"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-725ac8dbcb37146c8fdfc192e922e651e892884b285f0a8011a0e595c69a5b20",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-83f42c69b3c83bc518949d303d0512a19940f57894ca01e68465ac237d789616"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-a03fe13f39d329eed72e0818139a812a8d576ba230e03624c0d0865f7068ec27",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-7bbbb7ddd05433979cd243760082cd6e8e95cf75d2c3abfa4d65d90d0c60983e"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-ae78723043614f6509510f6df943e5ab4dbeb8ba2ec81435f133fbfd799aa174",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-13bf5e64dec3f629b25bfc519a26884c93c2d93630bf9a5f5be508686733419b"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-d38aab1a3b61ef3b763b6646d2cd9fb41a49a0c7494f22094bb09ffeb30860be",
+      "scanner_type": "SAST",
+      "grouping_basis": "code_region",
+      "finding_ids": [
+        "sast-178565bb5a93474c402af316cc03096df898b7a3c943b689e16b1b08854773e9",
+        "sast-42142acbb4cfb2400c1695ee9fdc2e18847016163fb31a367b1d3acadb7a523b",
+        "sast-7830a039e6e5df98c5b1722c6c9b3860cb216a08fdf92e8d5ff5850a2b251f53"
+      ]
+    },
+    {
+      "unit_id": "sast-unit-dbaa9cb8cabae5c3fe2eaa39671b9c4108c72b41aecfba9a68366d6eb47eb91a",
+      "scanner_type": "SAST",
+      "grouping_basis": "single_detection",
+      "finding_ids": [
+        "sast-b514489470e7d2daed8b74ee94e2712ac2bb7e5e179389b436a91e5deb909e86"
+      ]
+    }
+  ]
+}

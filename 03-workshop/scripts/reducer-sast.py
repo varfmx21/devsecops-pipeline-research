@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
-"""Deterministic, SARIF-only reducer for Semgrep OSS (SARIF 2.1.0).
+"""Reduce Semgrep SARIF 2.1.0 to an internal SAST inventory (ADR-007).
 
-No source hydration, repository access, network requests or LLM calls.
-Python 3.9+, standard library only. Designed for the Semgrep baseline profile,
-not a general-purpose SARIF validator.
+One finding per result location; grouping is a separate set of references.
+Raw snippets are retained for internal evidence. This output is NOT an LLM
+request. Context selection, sanitization and authorization happen later.
 """
 import argparse
 import hashlib
 import json
 import re
 import sys
-from collections import defaultdict
-from pathlib import Path
+from collections import Counter, defaultdict
+from pathlib import Path, PurePosixPath
 
-LEVEL = {'none': 0, 'note': 1, 'warning': 2, 'error': 3}
-CONFIDENCE = {'LOW': 0, 'MEDIUM': 1, 'HIGH': 2}
-# Explicit, version-controlled clustering hypothesis. No taxonomy rewriting.
+from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
+
+ROOT = Path(__file__).resolve().parents[1]
+LEVELS = {'none', 'note', 'warning', 'error'}
 SQL_RULES = frozenset({
     'python.django.security.injection.tainted-sql-string.tainted-sql-string',
     'python.flask.security.injection.tainted-sql-string.tainted-sql-string',
@@ -24,58 +26,49 @@ SQL_RULES = frozenset({
 
 
 class ReductionError(ValueError):
-    """Input cannot be reduced without losing or inventing required evidence."""
+    pass
 
 
 def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
 
-def sha256(value):
+def digest(value):
     return hashlib.sha256(canonical(value).encode('utf-8')).hexdigest()
 
 
-def sorted_cwe(values):
-    return sorted(set(values), key=lambda s: int(s.split('-')[1]))
-
-
 def parse_tags(rule):
-    cwe, owasp, confidence = set(), set(), set()
+    classifications, confidence = set(), set()
     tags = rule.get('properties', {}).get('tags', [])
     if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        raise ReductionError(f'Invalid tags for {rule["id"]}')
+        raise ReductionError('Invalid rule tags')
     for tag in tags:
         tag = tag.strip()
         match = re.match(r'^CWE-(\d+)\b', tag, re.I)
-        if match:
-            cwe.add('CWE-' + str(int(match.group(1))))
-        elif tag.upper().startswith('OWASP-'):
-            owasp.add(tag[6:].strip())
+        if match and int(match.group(1)) > 0:
+            classifications.add(('CWE', 'CWE-' + str(int(match.group(1)))))
+        elif tag.upper().startswith('OWASP-') and tag[6:].strip():
+            classifications.add(('OWASP', tag[6:].strip()))
         elif re.fullmatch(r'(LOW|MEDIUM|HIGH)\s+CONFIDENCE', tag, re.I):
             confidence.add(tag.split()[0].upper())
-    return {
-        'cwe': sorted_cwe(cwe), 'owasp': sorted(owasp),
-        'confidence': min(confidence, key=CONFIDENCE.get) if confidence else None,
-        'confidence_tags': sorted(confidence, key=CONFIDENCE.get),
-    }
+    return ([{'scheme': s, 'value': v} for s, v in sorted(classifications)], sorted(confidence))
 
 
 def resolve_severity(result, rule):
-    # Semgrep baseline uses rules[].defaultConfiguration.level, not results[].level.
     if 'level' in result:
-        level, origin = result['level'], 'result'
+        level, source = result['level'], 'result'
     elif 'level' in rule.get('defaultConfiguration', {}):
-        level, origin = rule['defaultConfiguration']['level'], 'rule_default'
+        level, source = rule['defaultConfiguration']['level'], 'rule_default'
     else:
-        level, origin = 'warning', 'sarif_default'
-    if not isinstance(level, str) or level not in LEVEL:
-        raise ReductionError(f'Invalid severity {level!r}')
-    return level, origin
+        level, source = 'warning', 'sarif_default'
+    if level not in LEVELS:
+        raise ReductionError('Invalid SARIF severity')
+    return {'scale': 'sarif_level', 'value': level, 'native_code': None, 'source': source}
 
 
 def positive_int(value, field):
     if type(value) is not int or value < 1:
-        raise ReductionError(f'Invalid or missing {field}: {value!r}')
+        raise ReductionError(f'Invalid {field}')
     return value
 
 
@@ -83,250 +76,221 @@ def extract_location(location):
     physical = location.get('physicalLocation', {})
     artifact = physical.get('artifactLocation', {})
     uri = artifact.get('uri')
-    if not isinstance(uri, str) or not uri:
-        raise ReductionError('Expected explicit artifactLocation.uri; indexed artifacts unsupported')
-    base = artifact.get('uriBaseId')
-    if base is not None and not isinstance(base, str):
-        raise ReductionError('Invalid uriBaseId')
+    # Restricted Semgrep profile: repository-relative POSIX path, no URI
+    # decoding or arbitrary SARIF base resolution. No filesystem reads here.
+    if (not isinstance(uri, str) or not uri or uri.startswith('/') or
+            any(c in uri for c in ('\\', ':', '%', '?', '#', '\x00')) or
+            '..' in uri.split('/') or artifact.get('uriBaseId') not in (None, '%SRCROOT%')):
+        raise ReductionError('Unsupported or unsafe artifact location')
+    path = PurePosixPath(uri).as_posix()
+    if path == '.':
+        raise ReductionError('Missing file path')
     region = physical.get('region', {})
     start = positive_int(region.get('startLine'), 'startLine')
     end = positive_int(region.get('endLine', start), 'endLine')
-    sc = region.get('startColumn')
-    ec = region.get('endColumn')
-    if sc is not None:
-        positive_int(sc, 'startColumn')
-    if ec is not None:
-        positive_int(ec, 'endColumn')
-    if end < start or (end == start and sc is not None and ec is not None and ec < sc):
-        raise ReductionError(f'Invalid region in {uri}')
+    sc, ec = region.get('startColumn'), region.get('endColumn')
+    for value, name in ((sc, 'startColumn'), (ec, 'endColumn')):
+        if value is not None:
+            positive_int(value, name)
+    if end < start or (start == end and sc is not None and ec is not None and ec < sc):
+        raise ReductionError('Invalid source region')
     snippet = region.get('snippet', {}).get('text')
     if snippet is not None and not isinstance(snippet, str):
-        raise ReductionError(f'Invalid snippet in {uri}')
-    return {'file_path': uri, 'uri_base_id': base, 'start_line': start,
-            'end_line': end, 'start_column': sc, 'end_column': ec, 'snippet': snippet}
-
-
-def extract_run(run):
-    driver = run.get('tool', {}).get('driver', {})
-    if driver.get('name', '').strip().lower() not in {'semgrep', 'semgrep oss'}:
-        raise ReductionError('Expected a Semgrep driver')
-    invocations = run.get('invocations', [])
-    # Fail closed: even missing execution status is insufficient for this experiment.
-    if not invocations or any(i.get('executionSuccessful') is not True for i in invocations):
-        raise ReductionError('Scan executionSuccessful is false or missing; refusing LLM input')
-    notifications = sum(len(i.get('toolExecutionNotifications', [])) for i in invocations)
-    rules = {}
-    for rule in driver.get('rules', []):
-        rid = rule.get('id')
-        if not isinstance(rid, str) or not rid or rid in rules:
-            raise ReductionError(f'Missing or duplicate rule id: {rid!r}')
-        rules[rid] = rule
-    results = run.get('results')
-    if not isinstance(results, list):
-        raise ReductionError('Missing results array')
-    detections = []
-    for result in results:
-        rid = result.get('ruleId')
-        if not isinstance(rid, str) or rid not in rules:
-            raise ReductionError(f'Unresolved ruleId: {rid!r}')
-        rule = rules[rid]
-        severity, origin = resolve_severity(result, rule)
-        message = result.get('message', {}).get('text')
-        if not isinstance(message, str) or not message.strip():
-            raise ReductionError(f'Missing message.text for {rid}')
-        locations = result.get('locations', [])
-        if not isinstance(locations, list) or not locations:
-            raise ReductionError(f'Missing locations for {rid}')
-        tags = parse_tags(rule)
-        for loc in locations:
-            evidence = extract_location(loc)
-            evidence.update({'rule_id': rid, 'message': message, 'severity': severity,
-                             'severity_source': origin, **tags})
-            # Canonical JSON tuple avoids ambiguous string concatenation.
-            # This is a location/rule fingerprint, not a cross-commit tracking ID.
-            evidence['fingerprint'] = sha256([evidence['file_path'], evidence['start_line'], rid])
-            detections.append(evidence)
-    return detections, {'rules': len(rules), 'active_rules': len({r['ruleId'] for r in results}),
-                        'raw_results': len(results), 'locations': len(detections),
-                        'notifications': notifications}
-
-
-def position(e):
-    return (e['start_line'], e['end_line'], e['start_column'], e['end_column'])
+        raise ReductionError('Invalid snippet')
+    return {'file_path': path, 'start_line': start, 'end_line': end,
+            'start_column': sc, 'end_column': ec, 'snippet': snippet or None}
 
 
 def compatible(a, b):
-    """Only cluster same-file compatible findings, not merely nearby findings."""
-    if (a['file_path'], a['uri_base_id']) != (b['file_path'], b['uri_base_id']):
+    """Retain the original reducer's location-aware clustering hypothesis."""
+    x, y = a['finding'], b['finding']
+    p, q = x['details'], y['details']
+    if p['file_path'] != q['file_path']:
         return False
-    # Same exact span + same rule (including duplicate scanner emissions), or
-    # shared CWE with identical code evidence. No CWE-only proximity merging.
-    if position(a) == position(b):
-        if a['rule_id'] == b['rule_id']:
+    rid, sid = x['identifiers'][0]['value'], y['identifiers'][0]['value']
+    span = ('start_line', 'end_line', 'start_column', 'end_column')
+    if all(p[k] == q[k] for k in span):
+        if rid == sid:
             return True
-        if a['snippet'] is not None and a['snippet'] == b['snippet'] and set(a['cwe']) & set(b['cwe']):
+        cwes = lambda f: {c['value'] for c in f['classifications'] if c['scheme'] == 'CWE'}
+        if p['snippet'] is not None and p['snippet'] == q['snippet'] and cwes(x) & cwes(y):
             return True
-    # Corpus-specific hypothesis: SQL construction and execution rules can
-    # form a single remediation unit when overlapping or immediately adjacent.
-    if a['rule_id'] in SQL_RULES and b['rule_id'] in SQL_RULES and a['rule_id'] != b['rule_id']:
-        return max(a['start_line'], b['start_line']) <= min(a['end_line'], b['end_line']) + 1
+    if rid in SQL_RULES and sid in SQL_RULES and rid != sid:
+        return max(p['start_line'], q['start_line']) <= min(p['end_line'], q['end_line']) + 1
     return False
 
 
-def cluster(detections, enabled=True):
-    """Connected components per artifact; transitive grouping is intentional."""
-    by_file = defaultdict(list)
-    for e in detections:
-        by_file[(e['file_path'], e['uri_base_id'])].append(e)
-    groups = []
-    for items in by_file.values():
-        items.sort(key=lambda e: (e['start_line'], e['end_line'], canonical(e)))
-        if not enabled:
-            groups.extend([[e] for e in items])
-            continue
+def group_findings(records, enabled=True):
+    # Never group across SARIF runs or different original URI bases.
+    buckets = defaultdict(list)
+    for record in records:
+        buckets[(record['source_ref']['pointer'].split('/')[2],
+                 record['_uri_base'], record['finding']['details']['file_path'])].append(record)
+    units = []
+    for items in buckets.values():
         parent = list(range(len(items)))
-
         def root(i):
             while parent[i] != i:
                 parent[i] = parent[parent[i]]
                 i = parent[i]
             return i
-
-        for i, a in enumerate(items):
-            for j in range(i + 1, len(items)):
-                b = items[j]
-                if b['start_line'] > a['end_line'] + 1:
-                    break
-                if compatible(a, b):
-                    parent[root(j)] = root(i)
-        components = defaultdict(list)
-        for i, e in enumerate(items):
-            components[root(i)].append(e)
-        groups.extend(components.values())
-    return groups
-
-
-def build_finding(items, run_index, multiple_runs):
-    items = sorted(items, key=lambda e: (e['start_line'], e['end_line'], canonical(e)))
-    start = min(e['start_line'] for e in items)
-    end = max(e['end_line'] for e in items)
-    first = items[0]
-    snippets = []
-    snippet_index = {}
-    evidence = []
-    counts = {}
-    for e in items:
-        record = {k: v for k, v in e.items() if k not in {'file_path', 'uri_base_id', 'snippet'}}
-        if len(record['confidence_tags']) <= 1:
-            del record['confidence_tags']
-        if e['snippet'] is not None:
-            key = (e['start_line'], e['end_line'], e['snippet'])
-            if key not in snippet_index:
-                snippet_index[key] = len(snippets)
-                snippets.append({'start_line': key[0], 'end_line': key[1], 'code': key[2]})
-            record['snippet_index'] = snippet_index[key]
-        key = canonical(record)
-        if key not in counts:
-            counts[key] = len(evidence)
-            evidence.append({**record, 'occurrences': 1})
-        else:
-            evidence[counts[key]]['occurrences'] += 1
-    # Include full spans in group identity: requested location/rule fingerprints
-    # alone can collide for multiple matches of the same rule on a single line.
-    identity = [run_index, first['file_path'], first['uri_base_id'], sorted({canonical([e['rule_id'], *position(e)]) for e in items})]
-    confidence = [e['confidence'] for e in items]
-    output = {
-        'finding_id': 'sast-' + sha256(identity),
-        'file_path': first['file_path'],
-        'start_line': start, 'end_line': end,
-        'severity': max((e['severity'] for e in items), key=LEVEL.get),
-        'confidence': min(confidence, key=CONFIDENCE.get) if all(c is not None for c in confidence) else None,
-        'cwe': sorted_cwe(c for e in items for c in e['cwe']),
-        'owasp': sorted({o for e in items for o in e['owasp']}),
-        'matched_rules': sorted({e['rule_id'] for e in items}),
-        'detection_count': len(items),
-        'snippets': snippets,
-        'evidence': evidence,
-    }
-    if first['uri_base_id'] is not None:
-        output['uri_base_id'] = first['uri_base_id']
-    if multiple_runs:
-        output['run_index'] = run_index
-    return output
+        if enabled:
+            for i, a in enumerate(items):
+                for j in range(i + 1, len(items)):
+                    if compatible(a, items[j]):
+                        parent[root(j)] = root(i)
+        groups = defaultdict(list)
+        for i, item in enumerate(items):
+            groups[root(i)].append(item['finding']['finding_id'])
+        for ids in groups.values():
+            ids.sort()
+            units.append({'unit_id': 'sast-unit-' + digest(ids), 'scanner_type': 'SAST',
+                          'grouping_basis': 'code_region' if len(ids) > 1 else 'single_detection',
+                          'finding_ids': ids})
+    return sorted(units, key=lambda u: u['unit_id'])
 
 
-def reduce_sarif(document, target_repo, *, clustering=True):
+def validate_inventory(inventory):
+    """Use the committed schemas, with local-only reference resolution."""
+    schemas = [json.loads((ROOT / 'schemas' / name).read_text(encoding='utf-8'))
+               for name in ('finding.schema.json', 'inventory.schema.json')]
+    registry = Registry().with_resources((s['$id'], Resource.from_contents(s)) for s in schemas)
+    for s in schemas:
+        Draft202012Validator.check_schema(s)
+    errors = list(Draft202012Validator(schemas[1], registry=registry).iter_errors(inventory))
+    if errors:
+        # Avoid dumping raw evidence, which may contain secrets, to logs.
+        raise ReductionError('Inventory schema validation failed at ' + '/'.join(map(str, errors[0].absolute_path)))
+    ids = [r['finding']['finding_id'] for r in inventory['findings']]
+    members = [i for u in inventory['remediation_units'] for i in u['finding_ids']]
+    if len(set(ids)) != len(ids) or Counter(ids) != Counter(members):
+        raise ReductionError('Finding identity or group conservation failed')
+
+
+def reduce_sarif(raw, target_repo, artifact_path, *, scan_commit=None, workflow_run_id=None, clustering=True):
+    document = json.loads(raw)
     if not isinstance(document, dict) or document.get('version') != '2.1.0':
         raise ReductionError('Expected SARIF 2.1.0')
-    if not isinstance(target_repo, str) or not target_repo.strip():
-        raise ReductionError('target_repo must be supplied explicitly')
     runs = document.get('runs')
     if not isinstance(runs, list) or not runs:
         raise ReductionError('Missing runs')
-    findings = []
-    stats = {'rules': 0, 'active_rules': 0, 'raw_results': 0, 'locations': 0, 'notifications': 0}
-    for run_index, run in enumerate(runs):
-        detections, run_stats = extract_run(run)
-        for key in stats:
-            stats[key] += run_stats[key]
-        groups = cluster(detections, clustering)
-        findings.extend(build_finding(g, run_index, len(runs) > 1) for g in groups)
-    findings.sort(key=lambda f: (f.get('run_index', 0), f['file_path'], f['start_line'], f['end_line'], f['finding_id'], canonical(f)))
-    # Unclustered duplicate findings share location identity; give each an
-    # unambiguous stable occurrence suffix without losing its fingerprint.
-    if not clustering:
-        seen = defaultdict(int)
-        for f in findings:
-            fid = f['finding_id']
-            seen[fid] += 1
-            if seen[fid] > 1:
-                f['finding_id'] += '-' + str(seen[fid])
-    # Cluster mode can also produce separate same-span groups if input contains
-    # incompatible evidence; identities include rule IDs to distinguish them.
-    if len({f['finding_id'] for f in findings}) != len(findings):
-        raise ReductionError('Non-unique finding IDs')
-    if sum(f['detection_count'] for f in findings) != stats['locations']:
-        raise ReductionError('Detection conservation failed')
-    if sum(e['occurrences'] for f in findings for e in f['evidence']) != stats['locations']:
-        raise ReductionError('Evidence conservation failed')
-    return {'scanner_type': 'SAST', 'tool': 'semgrep', 'target_repo': target_repo,
-            'total_raw_results': stats['raw_results'], 'total_location_detections': stats['locations'],
-            'total_clustered_findings': len(findings), 'findings': findings}, stats
+    if not isinstance(target_repo, str) or not target_repo.strip():
+        raise ReductionError('Target repository is required')
+    report_hash = hashlib.sha256(raw).hexdigest()
+    report_id = 'sast-report-' + report_hash
+    records, notes, versions = [], [], set()
+    raw_count = active_rules = rule_count = expected_locations = 0
+    for ri, run in enumerate(runs):
+        driver = run.get('tool', {}).get('driver', {})
+        if driver.get('name', '').strip().lower() not in {'semgrep', 'semgrep oss'}:
+            raise ReductionError('Expected Semgrep driver')
+        versions.add(driver.get('semanticVersion') or driver.get('version'))
+        invocations = run.get('invocations', [])
+        if not invocations or any(i.get('executionSuccessful') is not True for i in invocations):
+            raise ReductionError('Scan completion false or missing')
+        for ii, invocation in enumerate(invocations):
+            for ni, notification in enumerate(invocation.get('toolExecutionNotifications', [])):
+                notes.append(f'Run {ri}, invocation {ii}, notification {ni}: {notification.get("level", "unknown")}; see original report.')
+        rules = {}
+        for idx, rule in enumerate(driver.get('rules', [])):
+            rid = rule.get('id')
+            if not isinstance(rid, str) or not rid or rid in rules:
+                raise ReductionError('Missing or duplicate rule ID')
+            rules[rid] = (idx, rule)
+        results = run.get('results')
+        if not isinstance(results, list):
+            raise ReductionError('Missing results array')
+        raw_count += len(results)
+        rule_count += len(rules)
+        active_rules += len({r.get('ruleId') for r in results})
+        for si, result in enumerate(results):
+            rid = result.get('ruleId')
+            if rid not in rules:
+                raise ReductionError('Unresolved rule ID')
+            if result.get('kind', 'fail') != 'fail':
+                raise ReductionError('Unsupported non-failure SARIF result')
+            rule_index, rule = rules[rid]
+            message = result.get('message', {}).get('text')
+            if not isinstance(message, str) or not message.strip():
+                raise ReductionError('Missing result message')
+            locations = result.get('locations')
+            if not isinstance(locations, list) or not locations:
+                raise ReductionError('Missing result locations')
+            expected_locations += len(locations)
+            classes, confidence = parse_tags(rule)
+            for li, location in enumerate(locations):
+                result_pointer = f'/runs/{ri}/results/{si}'
+                pointer = f'{result_pointer}/locations/{li}'
+                finding = {'finding_id': 'sast-' + digest([report_hash, pointer]),
+                           'scanner_type': 'SAST', 'tool': 'semgrep',
+                           'identifiers': [{'kind': 'rule', 'value': rid, 'namespace': None}],
+                           'title': None, 'description': message,
+                           'severity': resolve_severity(result, rule),
+                           'reliability': {'kind': 'semgrep_confidence', 'values': confidence, 'native_code': None},
+                           'classifications': classes, 'guidance': None,
+                           'details': extract_location(location)}
+                records.append({'finding': finding,
+                                'source_ref': {'report_id': report_id, 'pointer': pointer,
+                                               'related_pointers': [result_pointer, f'/runs/{ri}/tool/driver/rules/{rule_index}']},
+                                '_uri_base': location['physicalLocation']['artifactLocation'].get('uriBaseId')})
+    if len(records) != expected_locations:
+        raise ReductionError('Source location conservation failed')
+    units = group_findings(records, clustering)
+    for record in records:
+        del record['_uri_base']
+    if len(versions) > 1:
+        notes.append('Multiple scanner versions in the original report; see each run.')
+    report = {'report_id': report_id, 'scanner_type': 'SAST', 'tool': 'semgrep',
+              'tool_version': next(iter(versions)) if len(versions) == 1 else None,
+              'format': 'SARIF 2.1.0', 'artifact_path': artifact_path, 'sha256': report_hash,
+              'scan_commit': scan_commit, 'workflow_run_id': workflow_run_id, 'completion': 'completed',
+              'coverage_notes': notes, 'target_identity': None, 'config_ref': None,
+              'diagnostics_ref': artifact_path, 'database_ref': None,
+              'raw_result_count': raw_count, 'active_detection_count': expected_locations,
+              'ignored_count': 0, 'ignored_pointer': None}
+    inventory = {'schema_version': '1.0.0',
+                 'inventory_id': 'inventory-' + digest([report_hash, target_repo, scan_commit, workflow_run_id, clustering]),
+                 'repository': target_repo, 'baseline_commit': scan_commit,
+                 'reports': [report], 'findings': records, 'remediation_units': units}
+    validate_inventory(inventory)
+    stats = {'rules': rule_count, 'active_rules': active_rules, 'raw_results': raw_count,
+             'location_detections': expected_locations, 'normalized_findings': len(records),
+             'candidate_units': len(units), 'diagnostic_notes': len(notes)}
+    return inventory, stats
 
 
-def encode(document, compact=False):
-    if compact:
-        return json.dumps(document, ensure_ascii=False, separators=(',', ':')) + '\n'
-    return json.dumps(document, ensure_ascii=False, indent=2) + '\n'
+def encode(value, compact=False):
+    return ((canonical(value) if compact else json.dumps(value, ensure_ascii=False, indent=2)) + '\n').encode('utf-8')
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('input', type=Path, help='Semgrep SARIF report')
-    parser.add_argument('--target-repo', required=True, help='Repository label (not read from disk)')
-    parser.add_argument('-o', '--output', type=Path, help='Output file; stdout when omitted')
-    parser.add_argument('--compact', action='store_true', help='Minified JSON')
-    parser.add_argument('--no-cluster', action='store_true', help='One finding per location for ablation experiments')
+    parser.add_argument('input', type=Path)
+    parser.add_argument('--target-repo', required=True)
+    parser.add_argument('--scan-commit', help='Verified scanned commit; omit if unknown')
+    parser.add_argument('--workflow-run-id', help='Verified Actions run ID; omit if unknown')
+    parser.add_argument('-o', '--output', type=Path, required=True)
+    parser.add_argument('--compact', action='store_true')
+    parser.add_argument('--no-cluster', action='store_true')
     args = parser.parse_args(argv)
     try:
-        if args.output and args.input.resolve() == args.output.resolve():
-            raise ReductionError('Refusing to overwrite baseline SARIF')
+        if args.input.resolve() == args.output.resolve():
+            raise ReductionError('Refusing to overwrite original report')
         raw = args.input.read_bytes()
-        document = json.loads(raw)
-        reduced, stats = reduce_sarif(document, args.target_repo, clustering=not args.no_cluster)
-        output = encode(reduced, args.compact)
-        if args.output:
-            args.output.write_text(output, encoding='utf-8')
-        else:
-            sys.stdout.write(output)
-        size = len(output.encode('utf-8'))
-        print(f"Rules: {stats['active_rules']}/{stats['rules']} active; results: {stats['raw_results']}; "
-              f"locations: {stats['locations']}; findings: {reduced['total_clustered_findings']}; "
-              f"scanner notifications (excluded): {stats['notifications']}; "
-              f"bytes: {len(raw)} -> {size} ({100*(1-size/len(raw)):.2f}% reduction)", file=sys.stderr)
+        inventory, stats = reduce_sarif(raw, args.target_repo, args.input.as_posix(),
+                                        scan_commit=args.scan_commit, workflow_run_id=args.workflow_run_id,
+                                        clustering=not args.no_cluster)
+        output = encode(inventory, args.compact)
+        # Exclusive creation protects the baseline and all previous outputs.
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open('xb') as f:
+            f.write(output)
+        stats.update(original_bytes=len(raw), reduced_bytes=len(output),
+                     reduction_percent=round(100 * (1 - len(output) / len(raw)), 2))
+        print(json.dumps(stats, indent=2))
         return 0
     except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
-        print(f'Reduction failed: {exc}', file=sys.stderr)
+        print(f'Reduction failed: {type(exc).__name__}: {exc if isinstance(exc, ReductionError) else "invalid input or output unavailable"}', file=sys.stderr)
         return 1
 
 
