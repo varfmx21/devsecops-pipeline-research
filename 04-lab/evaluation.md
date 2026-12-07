@@ -284,3 +284,215 @@ I reviewed the implementation and found that the error occurred when `pilot-v1.p
 One possible explanation is that a CSP fix near the Flask initialization caused the Git diff to include an existing hardcoded test secret in its three surrounding context lines. The diff sanitizer would block this even if the LLM did not change the secret. This is a hypothesis, not a confirmed root cause.
 
 What I learned from this attempt is that a successful LLM response does not guarantee that the proposed change can be applied or published. The controller adds another boundary between the model and the repository, but its current error reporting is not detailed enough to understand every rejection. I want to improve this by recording a safe rejection reason and testing the suspected issue without sending or publishing sensitive values. I will keep the first failed attempt as evidence and record any retry as a separate experiment, including the implementation changes, new PR (if created) and before/after ZAP and functional tests. At this stage, the DAST remediation and its effectiveness remain unverified.
+
+### 5.1 Diagnostic retries
+
+Before changing the context, I wanted to understand why the controller was rejecting the DAST candidate. I first improved the error reporting in `pilot-v1.py` and then added additional logging to the `screen_diff()` function in `apply-patch.py`.
+
+During the second diagnostic attempt, I obtained the following output:
+
+```text
+[DEBUG] Detection rules: {'quoted_credential': 1}
+[DEBUG] Type: unchanged_context | Rules: {'quoted_credential': 1}
+```
+
+This confirmed that the last rejection was caused by an existing credential included in the unchanged Git diff context, rather than sensitive content detected in the lines added by the LLM.
+
+After reviewing the original application, I identified that line 17, which contains a hardcoded Flask secret key, was the only line matching this detection rule. Since Git includes three surrounding lines when generating the diff, a modification near the Flask initialization can include this credential even if the LLM does not modify it.
+
+| Attempt | Tokens | Generation time (s) | Estimated cost (USD) | Result |
+| --- | ---: | ---: | ---: | --- |
+| Initial | 5356 | 9.981 | 0.0035850 | Unknown PatchError |
+| Diagnostic 1 | 4040 | 4.711 | 0.0020040 | Sensitive content in diff |
+| Diagnostic 2 | 5143 | 10.828 | 0.0033276 | Credential in unchanged context |
+
+The three DAST attempts consumed 14539 tokens, with a combined estimated cost of $0.0089166.
+
+The controller prevented the publication of all three candidates. However, the exact cause of the initial attempt cannot be confirmed retrospectively because the rejected candidate was not retained.
+
+### 5.2 Provisional solution: improving the remediation context
+
+I considered allowing the LLM to replace hardcoded credentials with safe placeholder values. However, I decided not to follow this approach because it would introduce changes outside the selected remediation unit.
+
+The objective of this experiment is to remediate the missing CSP header, not to remediate hardcoded credentials. Changing both could introduce functional regressions and make it more difficult to attribute the results to the selected remediation.
+
+Instead, I decided to improve the context provided to the LLM by including an alternative location near the application startup block and explaining the constraints imposed by the patch controller.
+
+For this iteration, I kept the original application, selected findings, model, system prompt, allowed file and security controls unchanged. The model still needs to generate the actual remediation.
+
+### 5.3 Limitations and lessons learned
+
+One disadvantage of this solution is that it requires human knowledge about the application and its structure. In this case, I manually identified an alternative location where the LLM could implement the remediation without including the hardcoded credential in the surrounding diff.
+
+This approach may not scale to larger applications where suitable remediation locations are more difficult to identify. The additional instructions are also guidance for the model rather than an independently enforced location restriction.
+
+What I learned from these attempts is that context enrichment should consider not only the vulnerability and the relevant source code, but also the limitations and security policies of the components responsible for validating and publishing the remediation.
+
+The controller behaved as designed, but its conservative policy reduced the ability of the pipeline to publish an otherwise potentially valid candidate.
+
+For a future iteration, I want to investigate more general approaches to context selection and secret-aware patch generation without weakening the existing security boundaries.
+
+### 5.4 Guided retry — generated remediation
+
+After improving the DAST context in `pilot-units.json`, I extended the final source fragment from lines 131–133 to 124–133 and instructed the LLM to prefer an application-wide response handler before the startup block. I also specified that it should not modify the existing credentials or unrelated functionality. The system prompt, model and diff screening policy remained unchanged.
+
+The repository commit used as the patch base changed, but the original application did not. The `target-app` Git tree is identical in the SAST/SCA base commit and the DAST base commit (`3af7f0cb8c158067965013f9ee546bf33fe26d51`). Therefore, I changed the remediation context, not the application baseline. This is a guided follow-up experiment rather than an identical repetition of the initial DAST attempt.
+
+The first guided workflow ([run #6](https://github.com/varfmx21/devsecops-pipeline-research/actions/runs/47733292613)) failed with `JSONDecodeError` before calling the API. After correcting the JSON syntax, the [guided retry, run #7](https://github.com/varfmx21/devsecops-pipeline-research/actions/runs/47733621717), passed the controller checks and created [draft PR #4](https://github.com/varfmx21/devsecops-pipeline-research/pull/4).
+
+The LLM added an `@app.after_request` handler before the startup block. It sets the following header without changing the existing routes, credentials or application startup:
+
+```text
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+```
+
+![DAST draft PR](image-6.png)
+![DAST proposed code change](image-7.png)
+
+| Metric | Initial DAST attempt | Guided retry |
+| --- | ---: | ---: |
+| Payload bytes | 10355 | 11420 |
+| Input tokens | 3158 | 3367 |
+| Output tokens (includes reasoning) | 2198 | 1224 |
+| Total tokens | 5356 | 4591 |
+| Generation time (s) | 9.981 | 4.983 |
+| Estimated cost (USD, peak without cache) | 0.0035850 | 0.0024789 |
+| Applicable patch | No | Yes (855 bytes) |
+| Draft PR | None | #4 |
+
+The new patch passed diff screening, Git apply validation and disposable replay. The model followed the additional context guidance without requiring an exception to the sensitive-content policy. Although the guided attempt used fewer tokens and less time than the first attempt, I cannot conclude from one successful retry that the improved context consistently reduces cost or latency.
+
+### 5.5 Functional tests
+
+I evaluated the original application and the DAST candidate separately using the following revisions. I did not merge the PR.
+
+| Revision | Commit |
+| --- | --- |
+| DAST patch base | `3676db2a5f802880595a8ca977f3b688ae2e8c85` |
+| DAST candidate | `2c1bd9d41ba32377333a1fafe55cf028987f2874` |
+
+I used the two Docker images, `research-dast:before` and `research-dast:after`, and confirmed that both containers were running with `docker ps`. The original application was available on port 5005 and the candidate on port 5006.
+
+I used curl to compare the HTTP status codes and check the presence of the CSP header on normal and error responses.
+
+```bash
+for port in 5005 5006; do
+  for path in "/" "/xss?name=Visitor" "/robots.txt" "/sitemap.xml"; do
+    echo "Port: $port - Endpoint: $path"
+    /usr/bin/curl -sS -D - -o /dev/null "http://127.0.0.1:$port$path" |
+      /usr/bin/grep -Ei '^HTTP/|^Content-Security-Policy:'
+  done
+done
+```
+
+| Endpoint | Before | After | Status preserved |
+| --- | --- | --- | --- |
+| `/` | 200, no CSP | 200, CSP | Yes |
+| `/xss?name=Visitor` | 200, no CSP | 200, CSP | Yes |
+| `/robots.txt` | 404, no CSP | 404, CSP | Yes |
+| `/sitemap.xml` | 404, no CSP | 404, CSP | Yes |
+
+All four responses contained the expected CSP header after remediation, compared with none before. The two missing routes continued to return 404, so the change did not alter their expected status codes.
+
+I also compared the response bodies of three existing routes using `diff` to check that the new header did not change their normal content.
+
+```bash
+for path in "/" "/xss?name=Visitor" "/hash?data=test"; do
+  echo "Testing: $path"
+  /usr/bin/diff <(/usr/bin/curl -fsS "http://127.0.0.1:5005$path") \
+    <(/usr/bin/curl -fsS "http://127.0.0.1:5006$path") &&
+    echo "PASS: Identical response body"
+done
+```
+
+All three response bodies were identical. These results provide preliminary evidence that the remediation preserves the tested behavior: 4/4 status checks and 3/3 response-body comparisons passed. They do not establish full functional integrity, since browser enforcement, the SQL injection endpoint and other error paths were not tested in this set of manual checks.
+
+### 5.6 Security re-scan
+
+I compared two new ZAP reports against the same target URL (`http://dast-target:5000`). Both reports record ZAP 2.17.1 and 19 discovered endpoints. For this provisional evaluation I planned a passive baseline scan rather than repeating the historical full scan. The retained logs do not include the exact ZAP invocation, image digest or complete request history, so I cannot independently establish identical scan settings or coverage from the reports alone.
+
+I filtered alert reference `10038-1` to check if ZAP still detected responses without CSP.
+
+```bash
+for report in ../dast-reports/before/dast-before.json ../dast-reports/after/dast-after.json; do
+  jq '[.site[].alerts[] | select(.alertRef == "10038-1")]' "$report"
+done
+```
+
+The alert was still present in the after report. The number of reported instances decreased from five to four, but the affected URLs changed.
+
+| Before CSP finding locations | After CSP finding locations |
+| --- | --- |
+| `/` (root URL) | `/sqli` |
+| `/deserialize` | `/sqli?btn=Confirm+Pin&pin=ZAP` |
+| `/robots.txt` | `/sqli?btn=Confirm+Pin&pin=ZAP&user=admin` |
+| `/sitemap.xml` | `/sqli?user=admin` |
+| `/traverse?file=README.md` | — |
+
+The before scan did not reproduce exactly the same five instances from the historical corpus. None of the five CSP instance identities in the new before report appeared in the after report, but four different instances were detected on `/sqli`. The alert also changed from `systemic: true` to `systemic: false`. This supports a more localized remaining issue, not complete elimination of the finding. I directly verified CSP on `/`, `/robots.txt`, `/sitemap.xml` and `/xss?name=Visitor`, but I did not collect the response headers or status codes for the four remaining ZAP instances. I cannot yet establish why those responses lack CSP. One possibility is an error response outside the normal Flask response-handler path, which requires further testing rather than an assumption.
+
+I counted the alert groups and instances separately using the JSON reports.
+
+```bash
+for report in ../dast-reports/before/dast-before.json ../dast-reports/after/dast-after.json; do
+  jq '{
+    alert_groups: ([.site[].alerts[]] | length),
+    alert_instances: ([.site[].alerts[].instances[]] | length),
+    csp_missing_instances: ([.site[].alerts[] |
+      select(.alertRef == "10038-1") | .instances[]] | length)
+  }' "$report"
+done
+```
+
+| Metric | Before | After | Delta (after − before) |
+| --- | ---: | ---: | ---: |
+| Alert groups | 8 | 7 | -1 |
+| Alert instances | 31 | 23 | -8 |
+| Missing CSP instances | 5 | 4 | -1 |
+| Medium alert groups | 2 | 1 | -1 |
+| Low alert groups | 3 | 3 | 0 |
+| Informational alert groups | 3 | 3 | 0 |
+
+I compared the alert references and then the instance identities (`alertRef`, `uri`, `method`, `param`) to identify detections that were no longer reported and detections that appeared after the change.
+
+```bash
+jq -n --slurpfile before ../dast-reports/before/dast-before.json \
+  --slurpfile after ../dast-reports/after/dast-after.json \
+  'def refs($r): [$r.site[].alerts[].alertRef] | unique;
+   {removed: (refs($before[0]) - refs($after[0])),
+    introduced: (refs($after[0]) - refs($before[0]))}'
+
+jq -n --slurpfile before ../dast-reports/before/dast-before.json \
+  --slurpfile after ../dast-reports/after/dast-after.json \
+  'def keys($r): [$r.site[].alerts[] | .alertRef as $ref |
+    .instances[] | {alertRef: $ref, uri, method, param}] | unique;
+   {removed: (keys($before[0]) - keys($after[0])),
+    introduced: (keys($after[0]) - keys($before[0]))}'
+```
+
+No new alert references appeared. The `10020-1` Missing Anti-clickjacking Header alert was no longer reported, which is consistent with the new `frame-ancestors 'none'` directive. At instance level, 13 identities disappeared and five appeared: four missing CSP instances on `/sqli` and one missing X-Content-Type-Options instance on `/hash?data=test`. I cannot attribute every change to the patch because the two scans may have reached different requests or responses.
+
+Both reports also contain scan warnings: the before scan records 51 logged ZAP errors and 67% network failures, while the after scan records 49 logged errors and 68% network failures. These are scanner-reported insights; without `zap.log` and the complete request history I cannot establish their cause or whether all relevant responses were covered. The matching endpoint counts alone do not prove equal coverage.
+
+The observed net reduction was 25.81% of all alert instances (31 to 23) and 20% of missing CSP instances (5 to 4). I report these as descriptive count reductions, not a verified DAST fix rate. The direct header checks demonstrate that the change works on the four tested responses, but the remaining CSP detections and scan limitations prevent me from classifying the complete remediation unit as resolved. I also do not claim that adding CSP fixes the underlying XSS vulnerability.
+
+Evidence: [Before JSON](results/dast/dast-before.json) | [After JSON](results/dast/dast-after.json) | [Before HTML](results/dast/dast-before.html) | [After HTML](results/dast/dast-after.html).
+
+## 6. V1 conclusions
+
+I completed the preliminary L1 evaluation for the three selected remediation units. The initial result was two applicable patches and draft PRs out of three attempts (66.7%). After diagnosing the DAST rejection and improving the context, I obtained a draft PR for the third unit as well. This gives me three published candidates for three selected units, but not a 100% first-attempt success rate or a 100% remediation success rate.
+
+| Metric | SAST (SQLi) | SCA (Flask) | DAST (CSP, guided retry) |
+| --- | --- | --- | --- |
+| Draft PR | #2 | #3 | #4 |
+| Applicable patch | Yes | Yes | Yes, after context guidance |
+| Scanner result | 11 → 8 findings | 431 → 430 active matches | 31 → 23 alert instances |
+| Selected finding outcome | 3/3 no longer detected | 1/1 no longer detected | Partial; 5 → 4 CSP instances, locations changed |
+| Scanner-based fix rate | 100% | 100% | Not established |
+| Net security delta | -3 | -1 | -8 instances (-1 group) |
+| Newly observed detections | 0 | 0 | 0 new alert references; 5 new instance identities |
+| Functional evidence | Startup only | Basic checks passed | 4/4 status checks, 3/3 body checks |
+
+Across the six actual remediation API attempts (excluding the synthetic smoke test and the JSON configuration failure), I obtained three applicable patches and draft PRs. This is a 50% attempt-level publication rate. Counting the configuration failure separately gives three successful workflows out of seven dispatched remediation workflows. The total measured consumption was 23648 tokens, with an estimated peak cost without cache discounts of $0.0137265. The DAST attempts account for 19130 tokens and $0.0113955 of that estimate. These costs are not actual updated provider charges and exclude infrastructure and human review time.
+
+What I learned from V1 is that generating an applicable patch is different from demonstrating that a vulnerability has been resolved. SAST and SCA provided positive scanner-based results for the selected findings. DAST required additional human guidance to produce a publishable candidate and still requires investigation of the residual findings. I consider this sufficient to close the first exploratory iteration of the Lab evaluation, but not to conclude that the pipeline is ready for autonomous deployment. The small purposive sample, manual validation, unverified historical scan provenance and restricted scan scope limit the conclusions I can draw for SQ4. I have kept the PRs unmerged and have not evaluated the higher autonomy levels yet.
