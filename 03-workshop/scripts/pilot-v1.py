@@ -97,7 +97,13 @@ def generate(payload, originals, approved, key, *, call=None):
                         patch_sha256=hashlib.sha256(diff).hexdigest(), patch_bytes=len(diff),
                         changed_paths=paths, git_apply_check='passed', disposable_replay='passed')
     except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as exc:
-        meta.update(status='failed_or_blocked', error_type=type(exc).__name__)
+        meta.update(status='failed_or_blocked',
+                    error_type=type(exc).__name__)
+
+        if isinstance(exc, PATCH['PatchError']):
+            meta['error_reason'] = str(exc)
+            print(f"Patch controller error: {exc}", file=sys.stderr)
+
         candidate = diff = None
     meta['elapsed_seconds'] = round(time.monotonic() - start, 3)
     return meta, candidate, diff
