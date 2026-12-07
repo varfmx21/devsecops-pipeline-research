@@ -128,6 +128,20 @@ def improper_validation():
     # Assume user_id should be numeric, but no validation
     return f'User ID: {user_id}'
 
+@app.after_request
+def add_security_headers(response):
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'self'; "
+        "script-src 'self'; "
+        "style-src 'self'; "
+        "img-src 'self' data:; "
+        "object-src 'none'; "
+        "base-uri 'self'; "
+        "frame-ancestors 'none'; "
+        "form-action 'self'"
+    )
+    return response
+
 if __name__ == '__main__':
     # VULNERABILITY: Running with debug mode enabled in production-like scenario
     app.run(debug=True, host='0.0.0.0', port=5000)
