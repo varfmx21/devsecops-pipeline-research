@@ -134,7 +134,6 @@
         "Preserve the existing startup block and route behavior. Avoid edits near Flask initialization and database initialization.",
         "If a safe in-scope change cannot be proposed, return needs_review."
       ]
-      ]
     }
   ]
 }
