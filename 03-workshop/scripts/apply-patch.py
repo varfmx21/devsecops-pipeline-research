@@ -109,14 +109,54 @@ def replacement(raw, old, new):
 
 
 def screen_diff(diff):
-    # The Git context may expose values not in the model edit itself.
     import runpy
-    san = runpy.run_path(str(ROOT / 'scripts/sanitize-context.py'))
+    san = runpy.run_path(
+        str(ROOT / 'scripts/sanitize-context.py')
+    )
+
     text = diff.decode('utf-8')
-    lines = [line[1:] if line[:1] in (' ', '+', '-') else line for line in text.splitlines()]
+
+    lines = [
+        line[1:] if line[:1] in (' ', '+', '-') else line
+        for line in text.splitlines()
+    ]
+
     content = '\n'.join(lines)
-    if san['redact_text'](content, Counter()) != content:
-        raise PatchError('Potential sensitive content in diff; manual review required')
+    counts = Counter()
+
+    if san['redact_text'](content, counts) != content:
+
+        print("[DEBUG] Sensitive content detected")
+        print("[DEBUG] Detection rules:", dict(counts))
+
+        for line in text.splitlines():
+
+            if line.startswith(('+++', '---')):
+                continue
+
+            if line.startswith((' ', '+', '-')):
+                line_counts = Counter()
+                source = line[1:]
+
+                if san['redact_text'](
+                    source, line_counts
+                ) != source:
+
+                    line_type = {
+                        ' ': 'unchanged_context',
+                        '+': 'added_line',
+                        '-': 'removed_line'
+                    }[line[0]]
+
+                    print(
+                        f"[DEBUG] Type: {line_type} | "
+                        f"Rules: {dict(line_counts)}"
+                    )
+
+        raise PatchError(
+            'Potential sensitive content in diff; '
+            'manual review required'
+        )
 
 
 def make_patch(payload, candidate, originals, *, smoke=False):
