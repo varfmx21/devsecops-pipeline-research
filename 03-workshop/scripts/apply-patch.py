@@ -186,6 +186,22 @@ def make_patch(payload, candidate, originals, *, smoke=False):
                    '--no-color', '--src-prefix=a/', '--dst-prefix=b/', '--unified=3', '--', *sorted(changes))
         if not diff or len(diff) > MAX_PATCH_BYTES:
             raise PatchError('Empty or oversized diff')
+        print("[DEBUG] Patch size:", len(diff), "bytes", flush=True)
+        print("[DEBUG] Modified files:", sorted(changes), flush=True)
+
+        for line in diff.decode('utf-8').splitlines():
+            match = re.match(
+                r'^@@ -(\d+)(?:,(\d+))? '
+                r'\+(\d+)(?:,(\d+))? @@',
+                line
+            )
+
+            if match:
+                print(
+                    "[DEBUG] Diff hunk:",
+                    match.group(0),
+                    flush=True
+                )
         screen_diff(diff)
         git(repo, 'checkout-index', '-f', '-a')
         git(repo, 'apply', '--check', '--whitespace=nowarn', '-', data=diff)
